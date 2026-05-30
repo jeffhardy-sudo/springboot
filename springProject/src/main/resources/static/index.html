@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>摇色子 App</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #f6efe8;
+            color: #2d232e;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            background:
+                radial-gradient(circle at top left, rgba(255, 193, 7, 0.24), transparent 34rem),
+                linear-gradient(135deg, #fff7ed 0%, #ffe4e6 48%, #ede9fe 100%);
+        }
+
+        main {
+            width: min(92vw, 42rem);
+            padding: 2rem;
+            border-radius: 2rem;
+            background: rgba(255, 255, 255, 0.86);
+            box-shadow: 0 1.5rem 4rem rgba(104, 51, 91, 0.22);
+            backdrop-filter: blur(16px);
+            text-align: center;
+        }
+
+        h1 {
+            margin: 0 0 0.5rem;
+            font-size: clamp(2rem, 7vw, 4rem);
+        }
+
+        .subtitle {
+            margin: 0 0 1.5rem;
+            color: #6f5b70;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        label {
+            display: grid;
+            gap: 0.4rem;
+            font-weight: 700;
+        }
+
+        input {
+            width: 100%;
+            padding: 0.85rem 1rem;
+            border: 2px solid #ead7df;
+            border-radius: 1rem;
+            font: inherit;
+            font-weight: 700;
+        }
+
+        button {
+            width: 100%;
+            border: 0;
+            border-radius: 999px;
+            padding: 1rem 1.5rem;
+            background: linear-gradient(135deg, #ef4444, #f97316);
+            color: white;
+            font: inherit;
+            font-size: 1.2rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 0.8rem 1.8rem rgba(239, 68, 68, 0.28);
+            transition: transform 160ms ease, box-shadow 160ms ease;
+        }
+
+        button:hover,
+        button:focus-visible {
+            transform: translateY(-2px);
+            box-shadow: 0 1rem 2rem rgba(239, 68, 68, 0.36);
+        }
+
+        .dice-board {
+            min-height: 8rem;
+            margin: 1.75rem 0 1rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 0.9rem;
+        }
+
+        .die {
+            width: 5.4rem;
+            height: 5.4rem;
+            display: grid;
+            place-items: center;
+            border-radius: 1.2rem;
+            background: white;
+            color: #ef4444;
+            font-size: 3.3rem;
+            font-weight: 900;
+            box-shadow: inset 0 -0.35rem 0 rgba(45, 35, 46, 0.08), 0 0.8rem 1.5rem rgba(45, 35, 46, 0.14);
+            animation: pop 260ms ease-out;
+        }
+
+        .total {
+            font-size: 1.35rem;
+            font-weight: 900;
+        }
+
+        .hint {
+            margin: 0.75rem 0 0;
+            color: #806f82;
+            font-size: 0.95rem;
+        }
+
+        .error {
+            color: #b91c1c;
+            font-weight: 800;
+        }
+
+        @keyframes pop {
+            from {
+                opacity: 0;
+                transform: translateY(0.8rem) rotate(8deg) scale(0.88);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) rotate(0deg) scale(1);
+            }
+        }
+
+        @media (max-width: 36rem) {
+            main {
+                padding: 1.25rem;
+                border-radius: 1.3rem;
+            }
+
+            .controls {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>🎲 摇色子</h1>
+    <p class="subtitle">选择数量和面数，点击按钮立即开摇。</p>
+
+    <section class="controls" aria-label="骰子设置">
+        <label>
+            骰子数量
+            <input id="count" type="number" min="1" max="20" value="2">
+        </label>
+        <label>
+            每颗面数
+            <input id="sides" type="number" min="2" max="100" value="6">
+        </label>
+    </section>
+
+    <button id="rollButton" type="button">摇一下！</button>
+
+    <section id="diceBoard" class="dice-board" aria-live="polite"></section>
+    <div id="result" class="total">准备好了，祝你好运！</div>
+    <p class="hint">后端接口：<code>/api/dice/roll?count=2&amp;sides=6</code></p>
+</main>
+
+<script>
+    const countInput = document.querySelector('#count');
+    const sidesInput = document.querySelector('#sides');
+    const rollButton = document.querySelector('#rollButton');
+    const diceBoard = document.querySelector('#diceBoard');
+    const result = document.querySelector('#result');
+    const diceFaces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+    function showRolls(data) {
+        diceBoard.innerHTML = '';
+        data.rolls.forEach((roll) => {
+            const die = document.createElement('div');
+            die.className = 'die';
+            die.textContent = data.sides === 6 ? diceFaces[roll - 1] : roll;
+            diceBoard.appendChild(die);
+        });
+        result.className = 'total';
+        result.textContent = `总点数：${data.total}（${data.count} 颗 d${data.sides}）`;
+    }
+
+    async function rollDice() {
+        const count = countInput.value;
+        const sides = sidesInput.value;
+        rollButton.disabled = true;
+        result.className = 'total';
+        result.textContent = '摇色子中……';
+
+        try {
+            const response = await fetch(`/api/dice/roll?count=${encodeURIComponent(count)}&sides=${encodeURIComponent(sides)}`);
+            if (!response.ok) {
+                const message = await response.text();
+                throw new Error(message || '摇色子失败');
+            }
+            showRolls(await response.json());
+        } catch (error) {
+            diceBoard.innerHTML = '';
+            result.className = 'total error';
+            result.textContent = error.message;
+        } finally {
+            rollButton.disabled = false;
+        }
+    }
+
+    rollButton.addEventListener('click', rollDice);
+    rollDice();
+</script>
+</body>
+</html>
